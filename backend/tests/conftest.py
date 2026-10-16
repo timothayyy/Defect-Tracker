@@ -3,10 +3,12 @@ load_dotenv()
 
 import os
 import pytest
+from uuid import uuid4
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.orm import Session
 from app.db.base import Base
+from app.db.models import Role, RoleScope, Scope, UserRole
 from app.db.session import get_db
 from app.main import app
 from fastapi.testclient import TestClient
@@ -46,6 +48,25 @@ def client(setup_session):
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()
+
+@pytest.fixture()
+def grant_scopes(setup_session):
+    """Give a user the named scopes through a role of its own."""
+    def _grant(user, *scope_names):
+        role = Role(name=f"test_role_{uuid4().hex[:8]}")
+        setup_session.add(role)
+        setup_session.flush()
+        for name in scope_names:
+            # The test database is not seeded, so create scopes on demand.
+            scope = setup_session.query(Scope).filter(Scope.name == name).first()
+            if scope is None:
+                scope = Scope(name=name)
+                setup_session.add(scope)
+                setup_session.flush()
+            setup_session.add(RoleScope(role_id=role.id, scope_id=scope.id))
+        setup_session.add(UserRole(user_id=user.id, role_id=role.id))
+        setup_session.commit()
+    return _grant
     
 
 

@@ -59,7 +59,19 @@ The frontend will run at `http://localhost:5173`.
 
 - Create and manage manufacturing defects
 - Status tracking with filtering and pagination
-- Scope-based access control (`quality:defects:read` / `quality:defects:write`)
+- Scope-based access control (`quality:defects:read` / `quality:defects:write`) on every route
+
+**Controlled state transitions** (same model as safety incidents):
+
+```text
+OPEN → REPAIRED
+```
+
+- New defects start `OPEN`; the reporter defaults to the authenticated user
+- Status changes go through `PATCH /api/defects/{id}/status` and are validated at the service layer
+- Every status change records old status, new status, user, and timestamp
+
+For backward compatibility, `POST /api/defects` still accepts `status` and `reported_by`, and `PATCH /api/defects/{id}` still accepts `status`. Either way, the status change goes through the same transition rules and audit trail.
 
 ### Safety Module — Incidents (v2)
 
